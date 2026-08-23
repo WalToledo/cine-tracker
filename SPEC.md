@@ -13,10 +13,13 @@ The project follows a simple Spec-Driven Development approach utilizing the Cont
 - **External API:** TMDB API (The Movie Database), consumed **server-side** through the `/api/movies` proxy since Step 6 — never from the browser.
 - **AI Integration:** Context7 MCP for extended context management and tooling in Claude Code.
 - **Testing:** Vitest (test runner for both workspaces), Supertest (backend API testing), React Testing Library (frontend component testing).
+- **Deployment:** Vercel — the Vite build as a static site and Express as a serverless function under `/api`, both on the same domain; managed MySQL hosted externally. See `DEPLOYMENT.md`.
 
 ## 3. Directory Structure
 
 cinetracker/
+├── api/
+│   └── index.js
 ├── backend/
 │   ├── prisma/
 │   ├── prisma.config.ts
@@ -112,6 +115,8 @@ cinetracker/
 │   │   └── App.test.tsx
 │   └── package.json
 ├── package.json
+├── vercel.json
+├── DEPLOYMENT.md
 └── SPEC.md
 
 
@@ -309,3 +314,14 @@ enum WatchStatus {
   `clearSession` over the `User` object, and `apiFetch` sends `credentials: 'include'`.
 - **Frontend:** `components/Navbar.tsx` calls `authApi.logout()` before clearing the local
   session; `getCurrentUserId()` no longer decodes the JWT in the browser.
+
+### Step 14: Vercel Deployment
+- **Deployment:** new root `api/index.js` re-exporting the compiled `backend/dist/app` as a
+  serverless function, and `vercel.json` with the build command, `frontend/dist` as output,
+  fluid compute and the SPA rewrite. Same domain for both, so the session cookie needs no change.
+- **Backend:** `lib/prisma.ts` now reads the `ssl-mode` of `DATABASE_URL` and caps the pool at
+  `connectionLimit: 2`, reusing the client through `globalThis`.
+- **Config:** `engines.node` in the root `package.json`; both `.env.example` document their
+  production values (`VITE_API_URL=/api`, `FRONTEND_URL` as the Vercel domain).
+- **Docs:** new `DEPLOYMENT.md` with the step-by-step: managed MySQL, `prisma migrate deploy`
+  against it, environment variables in the Vercel panel and how to verify the deploy.

@@ -2,7 +2,8 @@
 
 Monorepo con npm workspaces: `backend` (Express 5 + Prisma 7 + MySQL) y `frontend`
 (React 19 + Vite + Tailwind 4). `SPEC.md` es la fuente de verdad del plan por steps —
-conviene actualizarlo al cerrar uno. Los 11 steps están COMPLETED.
+conviene actualizarlo al cerrar uno. Los 13 primeros están COMPLETED; el Step 14 (deploy en
+Vercel) tiene el andamiaje escrito pero **nadie desplegó todavía**, y por eso le falta la marca.
 
 ## Comandos (desde la raíz)
 
@@ -40,6 +41,22 @@ npm run lint --workspace=frontend   # oxlint; sólo existe en frontend
   sin esa línea, Prisma emite el cliente en ESM con `import.meta.url` y `npm run start`
   muere con `exports is not defined in ES module scope` (el `tsc` sí pasa; sólo falla al
   ejecutar el `dist`).
+- `lib/prisma.ts` desarma la `DATABASE_URL` a mano, así que la **query string se pierde**: el
+  `?ssl-mode=REQUIRED` que traen los MySQL gestionados hay que traducirlo a `ssl: true` para el
+  adaptador, y de eso se encarga ahí mismo. Sin esa traducción el handshake TLS falla con un
+  error que no nombra el certificado y que se parece demasiado al `pool timeout` de siempre.
+- Ese mismo archivo fija `connectionLimit: 2` y guarda el cliente en `globalThis` **también en
+  producción**: el driver abre 10 conexiones por pool, en Vercel cada instancia de la función
+  estrena el suyo y el plan gratuito de la base ronda las 20 en total. Subir ese número es la
+  forma más rápida de tirar la app en cuanto entran varias visitas a la vez.
+- El deploy va a un **único proyecto de Vercel**, frontend estático y Express serverless bajo
+  `/api` en el mismo dominio. No es una preferencia: con dominios separados la cookie de sesión
+  necesitaría `sameSite: "none"` y CORS cross-site. Antes de mover el backend a otro host hay
+  que tocar `lib/auth-cookie.ts`. El procedimiento completo está en `DEPLOYMENT.md`.
+- `api/index.js` reexporta `backend/dist/app`, no `src/`: Vercel quiere un default export del
+  app —`src/index.ts` llama a `listen()` y no exporta nada— y compilar ese TypeScript fuera del
+  `tsc` del backend obligaría a repetir su `module: node16` y el `moduleFormat = "cjs"` de
+  Prisma. Por eso el build de Vercel corre `build:backend` **antes** que `build:frontend`.
 - En Express 5 un handler con `:id` necesita `Request<{ id: string }>` explícito o `tsc`
   falla. Ejemplo en `backend/src/controllers/review.controller.ts`.
 - En Express 5 `req.query` es un **getter del prototipo**: asignarlo lanza un `TypeError` que
