@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { getProfile, updateProfile } from "../controllers/user.controller";
+import { changePassword, getProfile, updateProfile } from "../controllers/user.controller";
 import { requireAuth } from "../middlewares/auth.middleware";
 import { validateBody } from "../middlewares/validate.middleware";
-import { updateProfileSchema } from "../schemas/user.schema";
+import { changePasswordSchema, updateProfileSchema } from "../schemas/user.schema";
 
 const router = Router();
 
@@ -12,5 +12,6 @@ router.use(requireAuth);
 
 router.get("/profile", getProfile);
 router.patch("/profile", validateBody(updateProfileSchema), updateProfile);
+router.patch("/password", validateBody(changePasswordSchema), changePassword);
 
 export default router;

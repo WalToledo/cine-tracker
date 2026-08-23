@@ -34,6 +34,13 @@ const MESSAGES: Record<string, string> = {
   'username must be 3-30 characters and contain only letters, numbers or underscores':
     USERNAME_ERROR,
   'firstName, lastName or username is required': 'Cambia algún dato antes de guardar',
+
+  // Cambio de contraseña (Step 12). Los dos primeros llegan con un 400, no con un
+  // 401: la sesión sigue viva y lo que falla es un campo del formulario.
+  'currentPassword and newPassword are required': 'Escribe tu contraseña actual y la nueva',
+  'current password is incorrect': 'La contraseña actual no es correcta',
+  'new password must be different from the current one':
+    'La nueva contraseña debe ser distinta de la actual',
 }
 
 /**

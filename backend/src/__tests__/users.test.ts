@@ -187,3 +187,93 @@ describe("/api/users/profile", () => {
     expect(response.body.user.username).toBe(username.toUpperCase());
   });
 });
+
+describe("/api/users/password", () => {
+  const email = `password-${randomUUID()}@example.com`;
+  const username = `password_${uniqueSuffix()}`;
+  const originalPassword = "SuperSecret123!";
+  const newPassword = "OtraClave456?";
+
+  let cookie: string;
+  let userId: string;
+
+  beforeAll(async () => {
+    // Usuario propio del bloque: cambiarle la contraseña al del describe anterior
+    // dejaría sus casos dependiendo del orden de ejecución.
+    const created = await request(app).post("/api/auth/register").send({
+      email,
+      password: originalPassword,
+      firstName: "Walter",
+      lastName: "Toledo",
+      username,
+    });
+
+    expect(created.status).toBe(201);
+    cookie = authCookie(created);
+    userId = created.body.user.id;
+  });
+
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: userId } });
+    await prisma.$disconnect();
+  });
+
+  it("rejects requests without a session cookie", async () => {
+    const response = await request(app)
+      .patch("/api/users/password")
+      .send({ currentPassword: originalPassword, newPassword });
+
+    expect(response.status).toBe(401);
+  });
+
+  // 400 y no 401: la sesión sigue siendo válida y un 401 echaría al usuario fuera.
+  it("rejects a wrong current password with a 400", async () => {
+    const response = await request(app)
+      .patch("/api/users/password")
+      .set("Cookie", cookie)
+      .send({ currentPassword: "NoEsLaMia123!", newPassword });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("current password is incorrect");
+  });
+
+  it("rejects a new password that breaks the policy", async () => {
+    const response = await request(app)
+      .patch("/api/users/password")
+      .set("Cookie", cookie)
+      .send({ currentPassword: originalPassword, newPassword: "sencilla" });
+
+    expect(response.status).toBe(400);
+  });
+
+  it("rejects a new password equal to the current one", async () => {
+    const response = await request(app)
+      .patch("/api/users/password")
+      .set("Cookie", cookie)
+      .send({ currentPassword: originalPassword, newPassword: originalPassword });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe("new password must be different from the current one");
+  });
+
+  it("changes the password and only the new one can log in", async () => {
+    const response = await request(app)
+      .patch("/api/users/password")
+      .set("Cookie", cookie)
+      .send({ currentPassword: originalPassword, newPassword });
+
+    expect(response.status).toBe(204);
+
+    const withNew = await request(app)
+      .post("/api/auth/login")
+      .send({ email, password: newPassword });
+
+    expect(withNew.status).toBe(200);
+
+    const withOld = await request(app)
+      .post("/api/auth/login")
+      .send({ email, password: originalPassword });
+
+    expect(withOld.status).toBe(401);
+  });
+});
