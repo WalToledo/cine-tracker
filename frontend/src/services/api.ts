@@ -185,6 +185,14 @@ export const usersApi = {
     })
     return user
   },
+
+  // Responde 204: no hay nada del usuario que la UI tenga que refrescar.
+  changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    return apiFetch<void>('/users/password', {
+      method: 'PATCH',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    })
+  },
 }
 
 export const watchlistApi = {

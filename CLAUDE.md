@@ -67,6 +67,12 @@ npm run lint --workspace=frontend   # oxlint; sólo existe en frontend
   `HttpOnly`. Esa ruta es pública a propósito — con `requireAuth` respondería 401 justo cuando
   el usuario quiere salir. En `Navbar.tsx` la limpieza local va en un `finally` para que un
   fallo de red no deje al usuario dentro.
+- `PATCH /api/users/password` responde **400**, no 401, cuando la contraseña actual es
+  incorrecta: la sesión sigue siendo válida y un 401 dispara `handleUnauthorized`/`isDeadSession`
+  en el frontend, que borra el usuario guardado y echa a `/login` por una errata al teclear. Por
+  el mismo motivo `changePasswordSchema` sólo exige que `currentPassword` no esté vacía: la
+  política de `passwordSchema()` se aplica a `newPassword` y nada más, o una cuenta anterior al
+  Step 11 no podría autenticarse para cambiarla.
 - Las reglas de contraseña están duplicadas en `backend/src/lib/password.ts` y
   `frontend/src/services/password.ts` (workspaces sin módulos compartidos). Hay que cambiarlas a
   la vez, o la barra se pone verde sobre algo que el backend rechaza con un 400. Las dos tablas

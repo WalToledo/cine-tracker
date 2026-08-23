@@ -79,6 +79,57 @@ describe('Profile', () => {
     expect(updateProfile).not.toHaveBeenCalled()
   })
 
+  it('sends both fields and confirms the password change', async () => {
+    const changePassword = vi.spyOn(usersApi, 'changePassword').mockResolvedValue(undefined)
+
+    renderProfile()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), {
+      target: { value: 'SuperSecret123!' },
+    })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), {
+      target: { value: 'OtraClave456?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Contraseña actualizada')
+    expect(changePassword).toHaveBeenCalledWith('SuperSecret123!', 'OtraClave456?')
+  })
+
+  // El backend responde 400, no 401: la sesión sigue viva y el usuario se queda
+  // en el perfil viendo el aviso.
+  it('translates a wrong current password into spanish', async () => {
+    vi.spyOn(usersApi, 'changePassword').mockRejectedValue(
+      new ApiError(400, 'current password is incorrect'),
+    )
+
+    renderProfile()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), {
+      target: { value: 'NoEsLaMia123!' },
+    })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), {
+      target: { value: 'OtraClave456?' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('La contraseña actual no es correcta')
+  })
+
+  it('blocks the submit while the new password breaks the policy', async () => {
+    renderProfile()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Cambiar contraseña' }))
+    fireEvent.change(screen.getByLabelText('Contraseña actual'), {
+      target: { value: 'SuperSecret123!' },
+    })
+    fireEvent.change(screen.getByLabelText('Contraseña nueva'), { target: { value: 'sencilla' } })
+
+    expect(screen.getByRole('button', { name: 'Guardar contraseña' })).toBeDisabled()
+  })
+
   it('translates a taken username into spanish', async () => {
     vi.spyOn(usersApi, 'updateProfile').mockRejectedValue(
       new ApiError(409, 'username already taken'),

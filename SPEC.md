@@ -287,7 +287,7 @@ enum WatchStatus {
 - **Frontend:** `services/errors.ts` covers the new validation messages and `pages/Profile.tsx`
   drops its duplicated translator.
 
-### Step 12: Password Change (PENDING)
+### Step 12: Password Change (COMPLETED)
 - **Backend:** new `PATCH /api/users/password` in `user.controller.ts` and `user.routes.ts`
   (behind `requireAuth`), taking `{ currentPassword, newPassword }`. A wrong current password
   answers **400**, not 401: the session is valid and a 401 would kick the user out to `/login`.
